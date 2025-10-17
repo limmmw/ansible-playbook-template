@@ -1,0 +1,74 @@
+---
+- name: Provision Fresh Ubuntu Server
+  hosts: ubuntu_servers
+  become: yes
+  vars:
+    basic_packages:
+      - build-essential
+      - curl
+      - wget
+      - git
+      - unzip
+      - software-properties-common
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+      - lsb-release
+      - vim
+      - htop
+      - net-tools
+      - ufw  # optional firewall
+
+  tasks:
+    - name: Update and upgrade apt packages
+      apt:
+        update_cache: yes
+        upgrade: dist
+        cache_valid_time: 3600
+
+    - name: Install basic packages
+      apt:
+        name: "{{ basic_packages }}"
+        state: present
+
+    - name: Enable and start UFW firewall (optional)
+      ufw:
+        state: enabled
+        policy: deny
+      when: "'ufw' in basic_packages"
+
+    - name: Allow SSH through firewall
+      ufw:
+        rule: allow
+        name: OpenSSH
+      when: "'ufw' in basic_packages"
+
+    - name: Ensure sudo is installed
+      apt:
+        name: sudo
+        state: present
+
+    - name: Create deploy user
+      user:
+        name: deploy
+        shell: /bin/bash
+        groups: sudo
+        append: yes
+        state: present
+
+    - name: Allow deploy user to use passwordless sudo
+      lineinfile:
+        path: /etc/sudoers
+        state: present
+        regexp: '^deploy ALL=.*'
+        line: 'deploy ALL=(ALL) NOPASSWD:ALL'
+        validate: 'visudo -cf %s'
+
+    - name: Set timezone to UTC
+      timezone:
+        name: Etc/UTC
+
+    - name: Clean up apt cache
+      apt:
+        autoclean: yes
+        autoremove: yes
