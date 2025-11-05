@@ -1,0 +1,29 @@
+---
+- name: Provision MySQL database and user
+  hosts:  ubuntu_servers
+  become: yes
+  vars:
+    db_name: db_name
+    db_user: db_user_name
+    db_password: you_db_passwd
+    mysql_root_user: root
+    mysql_root_password: your_root_passwd
+
+  tasks:
+    - name: Ensure MySQL database exists
+      community.mysql.mysql_db:
+        name: "{{ db_name }}"
+        state: present
+        login_user: "{{ mysql_root_user }}"
+        login_password: "{{ mysql_root_password }}"
+
+    - name: Ensure MySQL user exists and accessible from any host
+      community.mysql.mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_password }}"
+        host: "%"
+        priv: "{{ db_name }}.*:ALL"
+        state: present
+        login_user: "{{ mysql_root_user }}"
+        login_password: "{{ mysql_root_password }}"
+

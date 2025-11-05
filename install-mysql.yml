@@ -1,0 +1,49 @@
+---
+- name: Install and ensure MySQL server is running
+  hosts: ubuntu_servers
+  become: yes
+  vars:
+    mysql_root_password: root_password_here   # ganti sesuai kebutuhan
+
+  tasks:
+    - name: Update package cache (Debian/Ubuntu)
+      apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install MySQL server (Debian/Ubuntu)
+      apt:
+        name: mysql-server
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install MySQL server (RedHat/CentOS/Fedora)
+      yum:
+        name: mysql-server
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Ensure MySQL service is started and enabled
+      service:
+        name: "{{ 'mysql' if ansible_os_family == 'Debian' else 'mysqld' }}"
+        state: started
+        enabled: yes
+
+    - name: Set MySQL root password (Debian/Ubuntu)
+      mysql_user:
+        login_user: root
+        login_password: ''
+        user: root
+        host_all: yes
+        password: "{{ mysql_root_password }}"
+      when: ansible_os_family == "Debian"
+
+    - name: Set MySQL root password (RedHat/CentOS)
+      mysql_user:
+        login_user: root
+        login_password: ''
+        user: root
+        host_all: yes
+        password: "{{ mysql_root_password }}"
+      when: ansible_os_family == "RedHat"
+

@@ -1,0 +1,66 @@
+---
+- name: Configure nginx reverse proxy for existing web app
+  hosts: webservers
+  become: yes
+  vars:
+    site_name: example.com                 # nama file di sites-available (juga digunakan untuk logfile)
+    server_name: example.com www.example.com
+    listen_port: 80
+    app_upstream_host: 127.0.0.1           # alamat app yang sudah berjalan
+    app_upstream_port: 3000                # port app yang sudah berjalan
+    web_root: /var/www/{{ site_name }}     # optional, hanya untuk log path; tidak wajib berisi konten
+    sites_available: /etc/nginx/sites-available
+    sites_enabled: /etc/nginx/sites-enabled
+
+  tasks:
+    - name: Ensure nginx is installed
+      package:
+        name: nginx
+        state: present
+
+    - name: Create web root directory (optional, for logs)
+      file:
+        path: "{{ web_root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Deploy nginx reverse-proxy server block
+      template:
+        src: "templates/reverse_proxy.j2"
+        dest: "{{ sites_available }}/{{ site_name }}"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Test and reload nginx
+
+    - name: Enable site (create symlink in sites-enabled)
+      file:
+        src: "{{ sites_available }}/{{ site_name }}"
+        dest: "{{ sites_enabled }}/{{ site_name }}"
+        state: link
+      notify: Test and reload nginx
+
+    - name: Ensure default site disabled (ignore if missing)
+      file:
+        path: "{{ sites_enabled }}/default"
+        state: absent
+      notify: Test and reload nginx
+      ignore_errors: yes
+
+  handlers:
+    - name: Test and reload nginx
+      block:
+        - name: Test nginx configuration
+          command: nginx -t
+          register: nginx_test
+          changed_when: false
+          failed_when: nginx_test.rc != 0
+
+        - name: Reload nginx
+          service:
+            name: nginx
+            state: reloaded
+      listen: "Test and reload nginx"
+

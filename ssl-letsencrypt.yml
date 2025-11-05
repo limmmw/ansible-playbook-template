@@ -1,0 +1,43 @@
+---
+- name: Install Let's Encrypt SSL for Nginx
+  hosts: webservers
+  become: yes
+  vars:
+    domain_name: example.com
+    email: admin@example.com   # untuk pendaftaran Let's Encrypt
+    agree_tos: true
+    redirect_http: true       # redirect HTTP -> HTTPS
+
+  tasks:
+    - name: Install Certbot and Nginx plugin (Debian/Ubuntu)
+      apt:
+        name:
+          - certbot
+          - python3-certbot-nginx
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install Certbot and Nginx plugin (RedHat/CentOS)
+      yum:
+        name:
+          - certbot
+          - python3-certbot-nginx
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Obtain and install SSL certificate using Certbot
+      command: >
+        certbot --nginx
+        --non-interactive
+        --agree-tos={{ agree_tos }}
+        --redirect={{ 'true' if redirect_http else 'false' }}
+        --email {{ email }}
+        -d {{ domain_name }}
+      args:
+        creates: "/etc/letsencrypt/live/{{ domain_name }}/fullchain.pem"
+
+    - name: Reload Nginx after certificate installation
+      service:
+        name: nginx
+        state: reloaded
